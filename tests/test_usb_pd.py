@@ -47,11 +47,16 @@ class Static(unittest.TestCase):
         self.drv = new_file(TCPC, 'drivers/usb/typec/tcpm/ump9620-tcpc.c')
 
     def test_patch_numbers_are_unique(self):
-        # what one kernel builds with: the shared patches and its own directory's (one change may have a form for
-        # each kernel under the same number, patches/6.18, 7.2 and 7.3/0028)
-        for d in [p for p in PATCHES.iterdir() if p.is_dir()] or [PATCHES]:
+        # A kernel uses the shared patches plus its version directory, not the fallback variants as extra patches.
+        series = [p for p in PATCHES.iterdir() if p.is_dir() and re.fullmatch(r'\d+\.\d+', p.name)]
+        for d in [PATCHES, *series]:
             nums = [p.name[:4] for p in PATCHES.glob('*.patch')] + [p.name[:4] for p in d.glob('*.patch') if d != PATCHES]
             self.assertEqual(len(nums), len(set(nums)), (d.name, sorted(nums)))
+
+    def test_fallback_variants_have_matching_primary_patches(self):
+        # The build helper tries variants only in place of the same-named patch in the parent directory.
+        for variant in PATCHES.glob('**/variants/*.patch'):
+            self.assertTrue((variant.parent.parent / variant.name).is_file(), variant)
 
     def test_off_unless_enabled_and_only_on_the_u30_air(self):
         probe = function(self.drv, 'ump9620_probe')
