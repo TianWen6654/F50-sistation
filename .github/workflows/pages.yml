@@ -5,6 +5,8 @@ name: Website
 # draw the diagrams and stage the site) stays out. site/tools/stage.sh copies site/ and, for the web installer, the
 # device scripts it pushes to a device (from tools/ and android/magisk, with their checksums): a change to one of
 # those publishes the site again.
+# Forks opt in to automatic deployment with a PAGES_DEPLOY=true repository variable after setting up
+# Pages. Manual dispatch remains available for deliberate deployment from a configured fork.
 on:
   push:
     branches: [main]
@@ -30,6 +32,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ !github.event.repository.fork || vars.PAGES_DEPLOY == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

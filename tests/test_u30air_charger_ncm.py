@@ -1,6 +1,7 @@
 """kanoqwq's charger and NCM kernel patches (upstream/patches/0024-0026, 0029; FINDINGS 207, 208, 224): the U30 Air's
 battery CV (in the stock driver's encoding) and stock safety-timer policy on, its 3 A and the NCM busy-flush retry off
 unless asked for."""
+import hashlib
 import re
 import shutil
 import subprocess
@@ -151,6 +152,42 @@ class NcmRetry(unittest.TestCase):
 
     def test_the_source(self):
         self.assertIn('20260817192638.437798-1-cosmin-gabriel.tanislav.xa@renesas.com', self.text)
+
+    def test_stable_kernel_retry_still_requires_opt_in(self):
+        variant, = (PATCHES / 'variants').glob('0026-*.patch')
+        body = variant.read_text()
+        self.assertIn('static bool tx_busy_retry;', added(body))
+        self.assertIn('module_param(tx_busy_retry, bool, 0644);', added(body))
+        self.assertIn('if (ret == NETDEV_TX_BUSY && READ_ONCE(tx_busy_retry)) {', added(body))
+        self.assertIn('hrtimer_forward_now(data, TX_TIMEOUT_NSECS);\n\t\t\treturn HRTIMER_RESTART;', after(body))
+
+    @unittest.skipUnless(shutil.which('patch') and shutil.which('sha256sum'), 'needs the kernel patch tools')
+    def test_patch_series_tries_the_variant_and_records_only_what_applied(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            patchdir = tmp / 'patches'
+            variantdir = patchdir / 'variants'
+            variantdir.mkdir(parents=True)
+            name = '0026-example.patch'
+            for folder, before in ((patchdir, 'base'), (variantdir, 'stable')):
+                (folder / name).write_text(f'--- a/driver\n+++ b/driver\n@@ -1 +1 @@\n-{before}\n+fixed\n')
+            for before, folder in (('base', patchdir), ('stable', variantdir), ('unknown', None)):
+                with self.subTest(before=before):
+                    kernel = tmp / before
+                    kernel.mkdir()
+                    driver = kernel / 'driver'
+                    driver.write_text(before + '\n')
+                    cmd = ['bash', str(PATCHES.parent / 'apply-patches.sh'), str(patchdir), '7.3.8']
+                    result = subprocess.run(cmd, cwd=kernel, capture_output=True, text=True)
+                    if folder is None:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertEqual(driver.read_text(), before + '\n')
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        subprocess.run(cmd, cwd=kernel, check=True)
+                        self.assertEqual(driver.read_text(), 'fixed\n')
+                        expected = hashlib.sha256((folder / name).read_bytes()).hexdigest()
+                        self.assertEqual((kernel / '.mu300-patches').read_text(), expected + '\n')
 
 
 class BatteryBoardIsolation(unittest.TestCase):

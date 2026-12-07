@@ -4063,9 +4063,17 @@ esac''')
             self.conf.write_text('LED_BOOT=1\nLED_NETWORK=0\n')
             try:
                 self.led(shell, 'f50', 'boot', 'on')
-                for _ in range(20):
-                    self.assertEqual(set(self.rgb()), {'0'})
+                # In the fake sysfs, shell redirection truncates each regular brightness file before writing 0.
+                # Catch any lit sample, but don't count an incomplete read as evidence that the lamp stayed dark.
+                dark_samples = 0
+                deadline = time.monotonic() + 2
+                while dark_samples < 20 and time.monotonic() < deadline:
+                    sample = self.rgb()
+                    self.assertLessEqual(set(sample), {'0', ''})
+                    if '' not in sample:
+                        dark_samples += 1
                     time.sleep(0.03)
+                self.assertEqual(dark_samples, 20)
                 # the heat alarm takes over at once
                 self.led(shell, 'f50', 'alarm', 'on')
                 self.assertFalse(pid.exists())

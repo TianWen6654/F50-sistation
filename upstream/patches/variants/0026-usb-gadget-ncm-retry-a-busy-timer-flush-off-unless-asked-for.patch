@@ -1,0 +1,33 @@
+Subject: [PATCH] usb: gadget: f_ncm: keep the upstream timer retry opt-in
+
+Stable kernels that already retry NETDEV_TX_BUSY need only the
+off-by-default parameter and guard, not the retry backport.
+
+--- a/drivers/usb/gadget/function/f_ncm.c
++++ b/drivers/usb/gadget/function/f_ncm.c
+@@ -105,6 +105,16 @@
+ 
+ /* Delay for the transmit to wait before sending an unfilled NTB frame. */
+ #define TX_TIMEOUT_NSECS	300000
++
++/*
++ * A timer flush that finds every USB request in flight gets NETDEV_TX_BUSY from u_ether, and no qdisc retries a
++ * NULL skb: the half-filled NTB waited for the next frame. With tx_busy_retry the timer tries again a period later.
++ * Off by default (kanoqwq's 0025, from Cosmin Tanislav's linux-usb patch of 2026-08-17; tested on a fixture, not
++ * yet on a device); /sys/module/usb_f_ncm/parameters/tx_busy_retry switches it at run time.
++ */
++static bool tx_busy_retry;
++module_param(tx_busy_retry, bool, 0644);
++MODULE_PARM_DESC(tx_busy_retry, "retry a timer flush of the NTB that found the USB requests busy (default off)");
+ 
+ /*
+  * Although max mtu as dictated by u_ether is 15412 bytes, setting
+@@ -1168,7 +1178,7 @@
+ 		 * This will call directly into u_ether's eth_start_xmit()
+ 		 */
+ 		ret = netdev->netdev_ops->ndo_start_xmit(NULL, netdev);
+-		if (ret == NETDEV_TX_BUSY) {
++		if (ret == NETDEV_TX_BUSY && READ_ONCE(tx_busy_retry)) {
+ 			hrtimer_forward_now(data, TX_TIMEOUT_NSECS);
+ 			return HRTIMER_RESTART;
+ 		}
