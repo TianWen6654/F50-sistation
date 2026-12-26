@@ -8,6 +8,8 @@ kernel has no SLAB_FREELIST_HARDENED to stop it: on 2026-10-22 the kmalloc-16 fr
 the tail of the kernfs link name "upper_br-lan" written into the twice-freed table, and kstrdup() in
 gadget_dev_desc_UDC_store() oopsed on it. Mainline 7.3 has the same two lines, so this is for every kernel.
 
+The two drivers are patched independently because stable kernels may already include only the NCM change.
+
 --- a/drivers/usb/gadget/function/f_ncm.c
 +++ b/drivers/usb/gadget/function/f_ncm.c
 @@ -1749,6 +1749,7 @@
@@ -18,12 +20,3 @@ gadget_dev_desc_UDC_store() oopsed on it. Mainline 7.3 has the same two lines, s
  	f->os_desc_n = 0;
 
  	ncm_string_defs[0].id = 0;
---- a/drivers/usb/gadget/function/f_rndis.c
-+++ b/drivers/usb/gadget/function/f_rndis.c
-@@ -949,6 +949,7 @@
- 	rndis_opts = container_of(f->fi, struct f_rndis_opts, func_inst);
-
- 	kfree(f->os_desc_table);
-+	f->os_desc_table = NULL;
- 	f->os_desc_n = 0;
- 	usb_free_all_descriptors(f);
