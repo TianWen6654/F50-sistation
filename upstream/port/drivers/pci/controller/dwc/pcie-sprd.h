@@ -14,6 +14,14 @@
 
 #include "pcie-designware.h"
 
+/* Linux 7.4 renamed the DesignWare port link debug registers and fields. */
+#if defined(PORT_LINK_DEBUG0) && !defined(PCIE_PORT_DEBUG0)
+#define PCIE_PORT_DEBUG0		PORT_LINK_DEBUG0
+#define PORT_LOGIC_LTSSM_STATE_MASK	PORT_LINK_DEBUG0_LTSSM_MASK
+#define PCIE_PORT_DEBUG1		PORT_LINK_DEBUG1
+#define PCIE_PORT_DEBUG1_LINK_UP	PORT_LINK_DEBUG1_LINK_UP
+#endif
+
 #define LTSSM_STATE_L0			0x11
 #define LTSSM_STATE_L0S			0x12
 #define LTSSM_STATE_L1_IDLE		0x14
