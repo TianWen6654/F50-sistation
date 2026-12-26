@@ -1,4 +1,4 @@
-usb: gadget: apply the RNDIS half of patch 0027 independently
+usb: gadget: forget the RNDIS OS descriptor table independently of NCM (0027)
 
 --- a/drivers/usb/gadget/function/f_rndis.c
 +++ b/drivers/usb/gadget/function/f_rndis.c

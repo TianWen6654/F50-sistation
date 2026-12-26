@@ -128,20 +128,27 @@ class AdbImages(unittest.TestCase):
 
 class GadgetOsDescTable(unittest.TestCase):
     """The oops of 2026-10-22 on an adbd restart (FINDINGS 213): f_ncm and f_rndis freed os_desc_table at unbind and
-    kept the pointer, so a bind without OS descriptors left it for the next unbind to free again. Patch 0027 forgets
-    it in both; mu300-adbd keeps the descriptors on, for kernels without the patch."""
+    kept the pointer, so a bind without OS descriptors left it for the next unbind to free again. Patches 0027
+    and 0038 fix the two drivers independently. mu300-adbd keeps the descriptors on for older kernels."""
 
-    KPATCH = TOP / 'upstream/patches/0027-usb-gadget-ncm-rndis-os-desc-table-double-free.patch'
+    PATCHES = {
+        'f_ncm.c': TOP / 'upstream/patches/0027-usb-gadget-ncm-rndis-os-desc-table-double-free.patch',
+        'f_rndis.c': TOP / 'upstream/patches/0038-usb-gadget-rndis-reset-os-desc-table.patch',
+    }
 
     def test_both_unbinds_forget_the_table_they_freed(self):
-        p = self.KPATCH.read_text()
-        for f in ('f_ncm.c', 'f_rndis.c'):
-            hunk = p.split(f'+++ b/drivers/usb/gadget/function/{f}\n', 1)[1].split('\n--- ', 1)[0]
-            self.assertIn('\n \tkfree(f->os_desc_table);\n+\tf->os_desc_table = NULL;\n \tf->os_desc_n = 0;\n', hunk)
+        for driver, patch in self.PATCHES.items():
+            with self.subTest(driver=driver):
+                body = patch.read_text()
+                header = f'+++ b/drivers/usb/gadget/function/{driver}\n'
+                self.assertIn(header, body)
+                hunk = body.split(header, 1)[1].split('\n--- ', 1)[0]
+                self.assertIn('\n \tkfree(f->os_desc_table);\n+\tf->os_desc_table = NULL;\n \tf->os_desc_n = 0;\n', hunk)
 
     def test_one_patch_with_its_number(self):
-        names = [q.name for q in (TOP / 'upstream/patches').rglob('0027-*.patch')]
-        self.assertEqual([self.KPATCH.name], names)
+        for patch in self.PATCHES.values():
+            with self.subTest(patch=patch.name):
+                self.assertEqual([patch], list(patch.parent.rglob(f'{patch.name[:4]}-*.patch')))
 
     def test_adbd_never_turns_the_descriptors_off(self):
         s = (BIN / 'mu300-adbd').read_text()
