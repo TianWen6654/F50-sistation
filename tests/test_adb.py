@@ -366,6 +366,8 @@ class Gadget(ShellTest):
             p = self.start(shell)
             try:
                 self.assertTrue(self.until(self.linked))
+                # with_adb links f3 before writing bcdDevice. Rebinding the controller completes both.
+                self.assertTrue(self.until(lambda: self.read('UDC') == self.UDC))
                 self.assertEqual('0x0304', self.read('bcdDevice'))
             finally:
                 rc, out = self.stop(p)
@@ -384,6 +386,7 @@ class Gadget(ShellTest):
             p = self.start(shell)
             try:
                 self.assertTrue(self.until(self.linked))
+                self.assertTrue(self.until(lambda: self.read('UDC') == self.UDC))
                 self.assertEqual('0x0306', self.read('bcdDevice'))
             finally:
                 rc, out = self.stop(p)
