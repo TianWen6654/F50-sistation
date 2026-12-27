@@ -57,8 +57,7 @@ bool kbase_alloc_page_metadata(struct kbase_device *kbdev, struct page *p, dma_a
 	if (!page_md)
 		return false;
 
-	SetPagePrivate(p);
-	set_page_private(p, (unsigned long)page_md);
+	kbase_store_page_private(p, (unsigned long)page_md);
 	page_md->dma_addr = dma_addr;
 	page_md->status = PAGE_STATUS_SET(page_md->status, (u8)ALLOCATE_IN_PROGRESS);
 	spin_lock_init(&page_md->migrate_lock);
@@ -85,7 +84,7 @@ static void kbase_free_page_metadata(struct kbase_device *kbdev, struct page *p)
 	dma_unmap_page(dev, dma_addr, PAGE_SIZE, DMA_BIDIRECTIONAL);
 
 	kfree(page_md);
-	ClearPagePrivate(p);
+	kbase_clear_page_private(p);
 }
 
 static void kbase_free_pages_worker(struct work_struct *work)
