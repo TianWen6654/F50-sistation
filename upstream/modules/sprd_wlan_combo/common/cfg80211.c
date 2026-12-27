@@ -1676,6 +1676,29 @@ static int sprd_cfg80211_get_channel(struct wiphy *wiphy, struct wireless_dev *w
  * MU300: 7.x hands the key and station ops a wireless_dev where 6.x passed the net_device, and adds rx_addr to
  * remain_on_channel. The driver's functions stay as they are; these adapt the calls.
  */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
+/* The firmware has only group and pairwise slots. Do not coerce other types to bool. */
+static int sprd_cfg80211_add_key_wdev(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id,
+				      u8 key_index, enum nl80211_key_type type, const u8 *mac_addr,
+				      struct key_params *params)
+{
+	if (type != NL80211_KEYTYPE_GROUP && type != NL80211_KEYTYPE_PAIRWISE)
+		return -EOPNOTSUPP;
+
+	return sprd_cfg80211_add_key(wiphy, wdev->netdev, link_id, key_index,
+				     type == NL80211_KEYTYPE_PAIRWISE, mac_addr, params);
+}
+
+static int sprd_cfg80211_del_key_wdev(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id,
+				      u8 key_index, enum nl80211_key_type type, const u8 *mac_addr)
+{
+	if (type != NL80211_KEYTYPE_GROUP && type != NL80211_KEYTYPE_PAIRWISE)
+		return -EOPNOTSUPP;
+
+	return sprd_cfg80211_del_key(wiphy, wdev->netdev, link_id, key_index,
+				     type == NL80211_KEYTYPE_PAIRWISE, mac_addr);
+}
+#else
 static int sprd_cfg80211_add_key_wdev(struct wiphy *wiphy, struct wireless_dev *wdev, int link_id,
 				      u8 key_index, bool pairwise, const u8 *mac_addr,
 				      struct key_params *params)
@@ -1688,6 +1711,7 @@ static int sprd_cfg80211_del_key_wdev(struct wiphy *wiphy, struct wireless_dev *
 {
 	return sprd_cfg80211_del_key(wiphy, wdev->netdev, link_id, key_index, pairwise, mac_addr);
 }
+#endif
 
 static int sprd_cfg80211_set_default_mgmt_key_wdev(struct wiphy *wiphy, struct wireless_dev *wdev,
 						   int link_id, u8 key_index)
